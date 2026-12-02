@@ -4,21 +4,21 @@ Here you will find the firmware for a two-way audio intercom compatible with App
 
 **Components used**
 
-- ESP32C3 12F (C3-2M) board - 1 pc.
+You can use **any** ESP32 in this project, but I used ESP32C3-12F with 2Mb memory. The board has 1 RGB, 1 Yellow, and 1 white LEDs on-board. So the LED pins are defined for this configuration. **Pay attention to the LED pins if you use other board.**  
+
+- ESP32C3-12F (or any other ESP32) board - 1 pc.
 - MAX98357A I2S DAC/amplifier - 1 pc.
 - Speaker, 4-8 Ohm, 2-3 W - 1 pc.
 - 5V 1A power supply - 1 pc.
-- Status LEDs (optional)
 
 **Arduino libraries used**
 
-- esp32 by Espressif Systems (board)
-- AsyncUDP, ESPmDNS, Preferences (bundled with the ESP32 Arduino core, nothing to install)
+- esp32 by Espressif Systems (board)  
 
 **Arduino IDE settings**
 
 - Board: ESP32C3 Dev Module
-- ESP CDC On Boot: Disabled (Serial = UART0, used for the CLI)
+- ESP CDC On Boot: Disabled
 - CPU Frequency: 80MHz (WiFi)
 - Core Debug Level: None
 - Erase All Flash Before Sketch Upload: Disabled
@@ -30,26 +30,6 @@ Here you will find the firmware for a two-way audio intercom compatible with App
 - Upload Speed: 921600
 - Zigbee Mode: Disabled
 - Programmer: Esptool
-
-**How it works**
-
-```
-Apple Home (talk button)
-        |
-        v
-HomeKit return audio
-        |
-        v
-HomeBridge (homebridge-camera-ui)
-        |
-        v
-FFmpeg (returnAudioTarget)
-        |
-        v  UDP, s16le, 16 kHz, stereo
-ESP32-C3  ->  I2S  ->  MAX98357A  ->  speaker
-```
-
-The ESP32 buffers incoming UDP packets and writes them to I2S. FFmpeg upmixes the mono voice into both stereo channels (`-ac 2`), so the MAX98357A in `(L+R)/2` mode outputs the full signal level.
 
 **Wiring (MAX98357A)**
 
@@ -65,7 +45,7 @@ The ESP32 buffers incoming UDP packets and writes them to I2S. FFmpeg upmixes th
 
 Speaker is connected directly to the MAX98357A output terminals. The amplifier is bridge-tied, do not connect the output to ground.
 
-Status LEDs (optional, only RED and BLUE are used by the firmware):
+On-board status LEDs (only RED and BLUE are used by the firmware):
 
 | LED    | Pin     |
 |--------|---------|
@@ -109,7 +89,7 @@ The ESP32 is the playback endpoint of the two-way audio. HomeBridge must be told
 
 Replace `192.168.1.154` with the IP address of the ESP32 (see the `ip` command).
 
-A full `videoConfig` example:
+A full `videoConfig` example (**Note: the IPs and video stream can be different in your configuration**):
 
 ```json
 "videoConfig": {
