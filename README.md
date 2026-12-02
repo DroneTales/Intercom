@@ -1,4 +1,4 @@
-# Two-Way Audio Intercom for Apple Home
+# Audio Intercom for Apple Home
 
 Here you will find the firmware for a two-way audio intercom compatible with Apple Home. The device receives the return audio stream (your voice from the iPhone) from HomeBridge over UDP and plays it through a MAX98357A amplifier. If you have any questions, feel free to ask them in my [Telegram channel](t.me/drone_tales).
 
