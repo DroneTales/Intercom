@@ -4,7 +4,7 @@ Here you will find the firmware for a two-way audio intercom compatible with App
 
 **Components used**
 
-You can use **any** ESP32 in this project, but I used ESP32C3-12F with 2Mb memory. The board has 1 RGB, 1 Yellow, and 1 white LEDs on-board. So the LED pins are defined for this configuration. **Pay attention to the LED pins if you use other board.**  
+You can use **any** ESP32 in this project, but I used ESP32C3-12F with 2Mb flash. The board has 1 RGB, 1 Yellow, and 1 white LEDs on-board. So the LED pins are defined for this configuration. **Pay attention to the LED pins if you use other board.**  
 
 - ESP32C3-12F (or any other ESP32) board - 1 pc.
 - MAX98357A I2S DAC/amplifier - 1 pc.
