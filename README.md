@@ -1,5 +1,10 @@
 # Audio Intercom for Apple Home
 
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Platform: ESP32-C3](https://img.shields.io/badge/platform-ESP32--C3-informational)
+![Amplifier: MAX98357A](https://img.shields.io/badge/amplifier-MAX98357A-informational)
+![HomeBridge: camera-ui](https://img.shields.io/badge/HomeBridge-camera--ui-success)
+
 This repository contains the firmware for the playback endpoint of a two-way audio intercom compatible with Apple Home. The device receives the return audio stream (your voice from the iPhone) from HomeBridge over UDP and plays it through a MAX98357A amplifier. If you have any questions, feel free to ask them in my [Telegram channel](https://t.me/drone_tales).
 
 **Components used**
