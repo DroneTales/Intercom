@@ -1,10 +1,10 @@
 # Audio Intercom for Apple Home
 
-Here you will find the firmware for a two-way audio intercom compatible with Apple Home. The device receives the return audio stream (your voice from the iPhone) from HomeBridge over UDP and plays it through a MAX98357A amplifier. If you have any questions, feel free to ask them in my [Telegram channel](https://t.me/drone_tales).
+This repository contains the firmware for the playback endpoint of a two-way audio intercom compatible with Apple Home. The device receives the return audio stream (your voice from the iPhone) from HomeBridge over UDP and plays it through a MAX98357A amplifier. If you have any questions, feel free to ask them in my [Telegram channel](https://t.me/drone_tales).
 
 **Components used**
 
-You can use **any** ESP32 in this project, but I used ESP32C3-12F with 2Mb flash. The board has 1 RGB, 1 Yellow, and 1 white LEDs on-board. So the LED pins are defined for this configuration. **Pay attention to the LED pins if you use other board.**  
+You can use **any** ESP32 in this project, but I used ESP32C3-12F with 2Mb flash. The board has 1 RGB, 1 Yellow, and 1 white LEDs on-board. The firmware itself is not C3-specific, but the pin map below and the Arduino IDE settings are defined for this board, so **pay attention to the LED and I2S pins if you use another board.**  
 
 - ESP32C3-12F (or any other ESP32) board - 1 pc.
 - MAX98357A I2S DAC/amplifier - 1 pc.
@@ -13,7 +13,7 @@ You can use **any** ESP32 in this project, but I used ESP32C3-12F with 2Mb flash
 
 **Arduino libraries used**
 
-- esp32 by Espressif Systems (board)  
+- esp32 by Espressif Systems (board) - the sketch builds with core 3.3.12  
 
 **Arduino IDE settings**
 
@@ -31,6 +31,10 @@ You can use **any** ESP32 in this project, but I used ESP32C3-12F with 2Mb flash
 - Zigbee Mode: Disabled
 - Programmer: Esptool
 
+**Build and upload**
+
+Open `Intercom.ino` in the Arduino IDE, select the settings listed above and upload. The sketch has no dependencies beyond the ESP32 board core.
+
 **Wiring (MAX98357A)**
 
 | MAX98357A | ESP32-C3 |
@@ -45,7 +49,7 @@ You can use **any** ESP32 in this project, but I used ESP32C3-12F with 2Mb flash
 
 Speaker is connected directly to the MAX98357A output terminals. The amplifier is bridge-tied, do not connect the output to ground.
 
-On-board status LEDs (only RED and BLUE are used by the firmware):
+On-board LEDs. Only RED and BLUE carry status information; GREEN, YELLOW and WHITE are driven low at boot and never light up:
 
 | LED    | Pin     |
 |--------|---------|
@@ -55,11 +59,17 @@ On-board status LEDs (only RED and BLUE are used by the firmware):
 | YELLOW | GPIO18  |
 | WHITE  | GPIO19  |
 
-LED behaviour: red on means "no Wi-Fi configuration"; red off and blue on means "configured, connecting"; blue off means "connected and ready".
+LED behaviour:
+
+- RED on - no saved Wi-Fi configuration (no connection, no startup beep).
+- RED off, BLUE on - configuration saved, connecting or reconnecting.
+- BLUE off - connected and ready.
+
+There is no connection timeout: with a wrong SSID or password the BLUE LED stays on forever. Run `reset`, then `setup`, and check the credentials.
 
 **Wi-Fi configuration (serial CLI)**
 
-On first boot (no saved configuration) the red LED is on, the board does not connect to Wi-Fi and does not play the startup beep. Connect to UART0 at 115200 8N1 and use the CLI:
+On first boot (no saved configuration) the red LED is on, the board does not connect to Wi-Fi and does not play the startup beep. Connect to UART0 at 115200 8N1 and use the CLI. The CLI is available at any time, also when the board is already connected:
 
 | Command | Action |
 |---------|--------|
@@ -70,10 +80,14 @@ On first boot (no saved configuration) the red LED is on, the board does not con
 Requirements and notes:
 
 - Commands are case-insensitive.
-- The terminal must end every line with LF (`\n`). Do not use CR-only line endings.
+- Lines are terminated by LF (`\n`); CRLF works too, because trailing whitespace (including `\r`) is trimmed. Do not use CR-only line endings: such a line is processed only after the 3-second read timeout.
+- The 3-second serial timeout applies to every character. If you pause for more than 3 seconds in the middle of the SSID or the password, what has been typed so far is accepted as the complete value and saved. Type the line and press Enter without long pauses.
+- SSID and password are trimmed, so leading and trailing spaces cannot be used. An empty password (open network) is not supported.
 - The SSID and password are stored in NVS (namespace `wifi`).
 
 Run `setup` and enter the network name and password; the board saves them and reboots. Use `ip` to find the address to put into HomeBridge. After connecting, the device also advertises itself on the network via mDNS as `intercom.local`.
+
+The address must not change: reserve the DHCP lease for the board's MAC address (printed by `ip`), otherwise HomeBridge keeps sending audio to the old address after the lease is renewed.
 
 **HomeBridge configuration**
 
@@ -105,9 +119,11 @@ A full `videoConfig` example (**Note: the IPs and video stream can be different 
 
 4. Restart HomeBridge.
 
-Important: `-ac 2` (stereo) is required. The firmware expects a stereo stream and plays both channels; the MAX98357A mixes them with `(L+R)/2`.
+Important: `-ac 2` (stereo) and `-ar 16000` are required. The firmware decodes 16-bit 16 kHz frames and expects a stereo stream; the MAX98357A mixes both channels with `(L+R)/2`. With another sample rate the sound is played too fast or too slow; a mono stream is played at double speed.
 
 **Volume**
+
+The firmware has no software volume control: the stream is played at full scale, the level is set by the amplifier gain and by the stream itself.
 
 If the intercom is too quiet, in order of preference:
 
@@ -116,9 +132,26 @@ If the intercom is too quiet, in order of preference:
 - Use a better speaker with higher sensitivity.
 - Add a gain filter to `returnAudioTarget` (before `-f s16le`), for example `-af volume=6dB`.
 
+**How the audio path works**
+
+- Every UDP datagram is copied into a 16 KB ring buffer, which holds about 256 ms of 16 kHz stereo audio.
+- A dedicated FreeRTOS task takes the data from the ring buffer and writes it to the I2S DMA buffers (8 buffers of 256 frames, about 128 ms in total).
+- `tx_desc_auto_clear` is enabled, so an empty DMA buffer plays silence instead of repeating the last samples.
+- When the ring buffer is full, the incoming datagram is dropped. There is no clock drift compensation, so a long continuous stream can drift and cause an occasional click.
+- The firmware adds about 130 ms of DMA buffering plus up to 256 ms of ring buffering to the HomeBridge/ffmpeg delay.
+
+**Limitations**
+
+- Playback only: the firmware has no microphone, no doorbell button and no HomeKit pairing. The camera and HomeKit side is handled by HomeBridge.
+- The audio stream is not authenticated: HomeBridge's `returnAudioTarget` cannot add authentication, so use the device on a trusted LAN only.
+- No OTA update: the `Minimal` partition scheme has no OTA slots, so the firmware is updated over USB/UART. The sketch uses about 78% of the 1.3 MB application partition.
+- The sketch uses the legacy I2S driver (`driver/i2s.h`). It builds with ESP32 Arduino core 3.3.12 (the header emits a deprecation warning that is hidden by the default warning level); the legacy driver is removed in ESP-IDF 6, so a future core upgrade will require the new `driver/i2s_std.h` API.
+
 **Troubleshooting**
 
-- No `ip` output: the board is not connected, check `setup` and the credentials.
-- No sound: verify `returnAudioTarget` IP/port, check that `ip` reports the same address.
-- Distorted or fast sound: the stream is not stereo. Make sure `-ac 2` is present in `returnAudioTarget`.
-- Terminal does not react: make sure lines end with LF (`\n`), not CR.
+- `ip` reports `Wi-Fi is not connected`: the board is not connected, check `setup` and the credentials (the BLUE LED stays on).
+- No sound: verify the `returnAudioTarget` IP address and port, and check that `ip` reports the same address (a renewed DHCP lease changes it).
+- Distorted, fast or slow sound: the stream format does not match. Make sure `-ac 2` and `-ar 16000` are present in `returnAudioTarget`.
+- Occasional clicks during playback: expected, the 256 ms jitter buffer drops a datagram when it overflows; heavy Wi-Fi load makes it more likely.
+- Terminal does not react: terminate lines with LF (`\n`); CRLF also works, a CR-only line is processed only after the 3-second timeout.
+- Cannot reconfigure the board after installation: there is no button and no access-point fallback, connect UART0 (115200 8N1) and run `reset`, then `setup`.
