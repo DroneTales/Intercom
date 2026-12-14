@@ -9,6 +9,8 @@ The intercom is the other half of the doorbell. You talk into your iPhone in the
 
 This repository contains the firmware for the playback side of that conversation. The camera and the HomeKit side are handled by HomeBridge; the device receives the return audio stream over UDP and plays it through a MAX98357A amplifier. There is no cloud service, no account and no subscription. Questions are welcome in my [Telegram channel](https://t.me/drone_tales).
 
+<img width="1280" height="640" alt="Audio Intercom for Apple Home" src=".github/social-preview.png" />
+
 ## Features
 
 - Two-way audio in Apple Home through HomeBridge CameraUI.
