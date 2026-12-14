@@ -34,7 +34,7 @@
 //           Vin (6 dB)
 //           100k to Vin (3 dB)
 //
-// Note: ESP32-C3 has no built-in DAC (no GPIO25/26),  so only the external MAX98357A
+// Note: ESP32-C3 has no built-in DAC (no GPIO25/26), so only the external MAX98357A
 // is used.
 //
 // =====================================================================================
@@ -55,7 +55,7 @@
 #define RED_LED_PIN         GPIO_NUM_3
 #define GREEN_LED_PIN       GPIO_NUM_4
 #define BLUE_LED_PIN        GPIO_NUM_5
-// Stand alone LEDs pins.
+// Standalone LED pins.
 #define YELLOW_LED_PIN      GPIO_NUM_18
 #define WHITE_LED_PIN       GPIO_NUM_19
 
@@ -72,7 +72,7 @@
 
 /*                                   I2S  constants                                   */
 
-// Samples rate.
+// Sample rate.
 #define I2S_SAMPLE_RATE     16000
 // DMA buffer length in samples.
 #define I2S_BUFFER_LENGTH   256
@@ -254,6 +254,7 @@ void AudioTask(void* Arg)
 void Reboot()
 {
     delay(50);
+    Serial.flush();
     ESP.restart();
 }
 
@@ -352,10 +353,10 @@ void setup()
     digitalWrite(GREEN_LED_PIN, LOW);
     digitalWrite(BLUE_LED_PIN, LOW);
 
-    // Initialize stand along LEDs pins.
+    // Initialize standalone LED pins.
     pinMode(YELLOW_LED_PIN, OUTPUT);
     pinMode(WHITE_LED_PIN, OUTPUT);
-    // Turn stand alone LEDs off.
+    // Turn the standalone LEDs off.
     digitalWrite(YELLOW_LED_PIN, LOW);
     digitalWrite(WHITE_LED_PIN, LOW);
 
@@ -388,7 +389,7 @@ void setup()
         .fixed_mclk = 0
     };
     // Install I2S driver. We assume that it is always success.
-    // I bave no idea why it can fail so simple ignore any errors.
+    // I have no idea why it could fail, so simply ignore any errors.
     i2s_driver_install(I2S_NUM_0, &I2SConfig, 0, NULL);
     
     // Prepare I2S pins configuration structure.
@@ -410,14 +411,17 @@ void setup()
     
     // Before Wi-Fi initialization we need to initialize the UDP server/
     // It is very simple because we just assign the OnPacket event handler.
-    // The server starts listeting when Wi-Fi connects to a network.
+    // The server starts listening when Wi-Fi connects to a network.
     Server.onPacket(OnUDPPacket);
     
     // Initialize Wi-Fi subsystem.
     WiFi.onEvent(OnWiFiEvent);
     WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
+    // isable sleep mode.
+    WiFi.setSleep(false);
     WiFi.persistent(false);
+    // Also disable auto reconnecte because we manage it manually.
+    WiFi.setAutoReconnect(false);
     WiFi.begin(Ssid, Password);
     
     // Play beep to indicate initialization completed.
